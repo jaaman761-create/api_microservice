@@ -1,0 +1,95 @@
+// Package main provides a simple REST API for a financial analytics engine.
+// This is an example of a Go microservice that can be part of a larger polyglot system,
+// offloading computationally intensive tasks to a high-performance Rust engine.
+
+package main
+
+import (
+	"log"
+	"net/http"
+	"os"
+
+	"github.com/gin-gonic/gin"
+)
+
+// Define a struct to represent data for the financial calculations.
+// This is what would be sent to the Rust FFI.
+type CalculationRequest struct {
+	ID        string    `json:"id"`
+	Data      []float64 `json:"data"`
+	ModelType string    `json:"model_type"`
+}
+
+// Global variable to simulate a database or in-memory storage.
+var calculations []CalculationRequest
+
+// main function to initialize the router and start the server.
+func main() {
+	// Set the Gin mode to release for production.
+	gin.SetMode(gin.ReleaseMode)
+
+	// Create a new Gin router.
+	router := gin.Default()
+
+	// Define a health check endpoint.
+	router.GET("/health", healthCheckHandler)
+
+	// Define a route to handle calculation requests.
+	router.POST("/calculate", calculateHandler)
+
+	// Start the server.
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080" // Default to port 8080 if not specified.
+	}
+	log.Printf("Starting Go microservice on port %s...", port)
+	if err := router.Run(":" + port); err != nil {
+		log.Fatalf("Server failed to start: %v", err)
+	}
+}
+
+// healthCheckHandler responds to health check requests.
+func healthCheckHandler(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{
+		"status": "up",
+	})
+}
+
+// calculateHandler processes a calculation request.
+func calculateHandler(c *gin.Context) {
+	// Initialize a new CalculationRequest struct to hold the incoming data.
+	var request CalculationRequest
+	// Bind the JSON payload to the struct.
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// In a real-world scenario, you would send this request data to the Rust
+	// engine via FFI and wait for the result. For this example, we'll
+	// just log the request and simulate a successful response.
+	log.Printf("Received calculation request for ID: %s, Model: %s", request.ID, request.ModelType)
+
+	// Simulate calling the Rust FFI.
+	// You would have your FFI logic here, which could look like:
+	// rust_result, err := rust_ffi_function(request.Data)
+	// if err != nil {
+	//    c.JSON(http.StatusInternalServerError, gin.H{"error": "Rust engine failed"})
+	//    return
+	// }
+	//
+	// Here, we'll just return a mock result.
+	result := map[string]interface{}{
+		"id":     request.ID,
+		"status": "calculation_successful",
+		"result": 123.45, // Placeholder for the result from the Rust engine.
+	}
+
+	// Respond with the result.
+	c.JSON(http.StatusOK, result)
+}
+
+// Note: To run this program, you will need to install the Gin framework:
+// go get github.com/gin-gonic/gin
+// And then run the program with:
+// go run main.go
